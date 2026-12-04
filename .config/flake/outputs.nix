@@ -6,6 +6,8 @@
   shellcheck-nix-attributes,
   systems,
 }: let
+  pname = "bash-strict-mode";
+
   supportedSystems = import systems;
 
   localPkgsLib = pkgs:
@@ -24,9 +26,11 @@ in
         schemas
         overlays
         lib
+        homeConfigurations
+        apps
         packages
-        projectConfigurations
         devShells
+        projectConfigurations
         checks
         formatter
         ;
@@ -41,11 +45,14 @@ in
       local = final: prev: localPkgsLib final // localPackages final;
     };
 
+    lib = {};
+
     homeConfigurations =
       builtins.listToAttrs
       (builtins.map
-        (flaky.lib.homeConfigurations.example self
-          [({pkgs, ...}: {home.packages = [pkgs.bash-strict-mode];})])
+        (flaky.lib.homeConfigurations.example self [
+          ({pkgs, ...}: {home.packages = [pkgs.${pname}];})
+        ])
         supportedSystems);
   }
   // flake-utils.lib.eachSystem supportedSystems (system: let
@@ -57,14 +64,14 @@ in
       default = self.apps.${system}.strict-bash;
 
       strict-bash = flake-utils.lib.mkApp {
-        drv = self.packages.${system}.bash-strict-mode;
+        drv = self.packages.${system}.${pname};
       };
     };
 
     pkgsLib = localPkgsLib pkgs;
 
     packages =
-      {default = self.packages.${system}.bash-strict-mode;}
+      {default = self.packages.${system}.${pname};}
       // localPackages pkgs;
 
     projectConfigurations =
@@ -72,16 +79,7 @@ in
 
     devShells =
       self.projectConfigurations.${system}.devShells
-      // {
-        default = pkgs.mkShell {
-          inputsFrom =
-            [self.devShells.${system}.project-manager]
-            ++ map (drv: drv.unwrapped or drv)
-            (builtins.attrValues
-              self.projectConfigurations.${system}.sandboxedChecks
-              ++ builtins.attrValues self.packages.${system});
-        };
-      };
+      // {default = flaky.lib.devShells.default system self [] "";};
     checks = self.projectConfigurations.${system}.checks;
     formatter = self.projectConfigurations.${system}.formatter;
   })
