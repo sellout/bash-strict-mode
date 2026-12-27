@@ -4,7 +4,7 @@
   bats,
   coreutils,
   lib,
-  makeWrapper,
+  makeBinaryWrapper,
   shellchecked,
   stdenv,
   strictBuilder,
@@ -39,7 +39,7 @@ shellchecked (strictBuilder "strict-bash" (stdenv.mkDerivation {
 
   nativeBuildInputs = [
     bats
-    makeWrapper
+    makeBinaryWrapper
   ];
 
   patchPhase = ''
@@ -67,11 +67,16 @@ shellchecked (strictBuilder "strict-bash" (stdenv.mkDerivation {
     runHook preInstall
     mkdir -p "$out"
     cp -r ./bin "$out/"
-    wrapProgram "$out/bin/strict-bash" \
-      --prefix PATH : ${lib.makeBinPath [
+    ## The wrapper must be a native executable to serve as a Darwin shebang
+    ## interpreter. The wrapper hook uses unset variables internally.
+    (
+      set +u
+      wrapProgram "$out/bin/strict-bash" \
+        --prefix PATH : ${lib.makeBinPath [
       bashInteractive
       coreutils
     ]}
+    )
     runHook postInstall
   '';
 
@@ -85,16 +90,8 @@ shellchecked (strictBuilder "strict-bash" (stdenv.mkDerivation {
     export PATH="$out/bin:$PATH"
     # should find things in `PATH`
     ./test/is-on-path
-    ## NOTE: This can’t use `patchShebangs`, because `strict-bash` is a script,
-    ##       and (depending on the OS & shell) scripts are rejected as
-    ##       interpreters, with misleading fallback behavior. Instead, we make
-    ##       Bash the interpreter, and have it call the full path of
-    ##       `strict-bash`.
-    for t in ./.cache/test/strict-bash/*; do
-      if [ -x "$t" ]; then
-        sed -i "1s|.*|#!$(command -v bash) $out/bin/strict-bash|" "$t"
-      fi
-    done
+    ## Exercise the installed binary directly as the shebang interpreter.
+    (set +u; patchShebangs ./.cache/test/strict-bash)
     env -u BASH_ENV -u SHELLOPTS -u BASHOPTS \
       bats --print-output-on-failure ./.cache/test/strict-bash/all-tests.bats
     runHook postInstallCheck

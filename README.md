@@ -21,7 +21,7 @@ That requires `strict-bash` to be in your `PATH`, but you can also call it direc
 $ path/to/strict-bash some-script.sh
 ```
 
-Keep the `/usr/bin/env`. Rewriting that shebang to name `strict-bash` directly, as `#!/path/to/strict-bash`, disables strict mode without saying so. BSD-derived kernels refuse to use a script as a shebang interpreter, failing with `ENOEXEC`, and the result then depends on whatever performed the exec:
+When running from a source checkout, keep the `/usr/bin/env`. Rewriting that shebang to name `strict-bash` directly, as `#!/path/to/strict-bash`, disables strict mode without saying so. BSD-derived kernels refuse to use a script as a shebang interpreter, failing with `ENOEXEC`, and the result then depends on whatever performed the exec:
 
 - `zsh` re-execs with the correct interpreter,
 - Bash appoints itself the interpreter, and
@@ -29,7 +29,7 @@ Keep the `/usr/bin/env`. Rewriting that shebang to name `strict-bash` directly, 
 
 Since `strict-bash` wraps Bash, the script still runs in every one of those cases — just without strict mode, and without an error. Going through `env` avoids this, because `env` performs the second exec itself. See [NixOS/nix#9488](https://github.com/NixOS/nix/issues/9488) for the same problem under `nix run`.
 
-This matters under Nix, where `patchShebangs` performs precisely that rewrite. Where a script’s shebang has to name absolute paths, a shebang may carry one argument, so name Bash and hand it `strict-bash`:
+The Nix package installs a native wrapper, so `patchShebangs` can safely rewrite the shebang to the absolute path of the installed `strict-bash`. If you need absolute paths with the shell script from a source checkout, name Bash and hand it `strict-bash` as the shebang argument:
 
 ```bash
 #!/path/to/bash /path/to/strict-bash
