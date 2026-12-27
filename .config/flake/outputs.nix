@@ -80,6 +80,13 @@ in
     devShells =
       self.projectConfigurations.${system}.devShells
       // {default = flaky.lib.devShells.default system self [] "";};
-    checks = self.projectConfigurations.${system}.checks;
+    checks =
+      self.projectConfigurations.${system}.checks
+      // {
+        strict-shell-writers = import ../../test/strict-shell-writers.nix {
+          inherit pkgs;
+          writers = localPkgsLib pkgs;
+        };
+      };
     formatter = self.projectConfigurations.${system}.formatter;
   })
