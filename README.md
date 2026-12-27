@@ -111,6 +111,22 @@ outputs = {self, bash-strict-mode, flake-utils, nixpkgs, ...}:
 };
 ```
 
+The overlay also provides `writeStrictShellScript`, `writeStrictShellScriptBin`,
+and `writeStrictShellApplication`. They take the same arguments as the
+corresponding Nixpkgs writers. Each script sources `strict-mode.bash` from
+the Nix store before running your code, so it works without `strict-bash`
+on your `PATH`.
+
+```nix
+pkgs.writeStrictShellApplication {
+  name = "count-files";
+  runtimeInputs = [pkgs.findutils pkgs.coreutils];
+  text = ''
+    find "$1" -type f -printf . | wc -c
+  '';
+}
+```
+
 Use `strict-bash` locally, from the upstream flake.
 
 ```bash
